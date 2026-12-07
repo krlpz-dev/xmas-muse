@@ -20,6 +20,7 @@
   #gate button:disabled{cursor:default}
   #gate{transition:opacity .8s}#gate.hide{opacity:0;pointer-events:none}
   #gbar{height:3px;border-radius:3px;background:rgba(255,255,255,.14);margin-top:22px;overflow:hidden}#gbar i{display:block;height:100%;width:0;background:#fff;transition:width .3s}
+  #gate #keys{margin-top:16px;font-size:12px;line-height:1.6;color:rgba(255,255,255,.62)}#gate #keys b{font-weight:600;color:rgba(255,255,255,.85)}
   #gate #msg{height:20px;margin-top:14px;font-size:14px;color:#c9d4ff}
   #gate #msg.ko{color:#ffb4a8}
 </style>
@@ -31,6 +32,7 @@
   <input id="pw" type="password" placeholder="Mot de passe" autofocus aria-label="Mot de passe">
   <button id="ok">Entrer</button>
   <div id="gbar"><i></i></div>
+  <div id="keys"><b>Ordinateur</b> : glisser avec la souris pour regarder, Z Q S D ou les flèches pour marcher.<br><b>Mobile</b> : pouce gauche pour marcher, pouce droit pour regarder.</div>
   <div id="msg"></div>
 </form></div>
 <script>
