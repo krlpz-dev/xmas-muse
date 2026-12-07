@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Visite virtuelle</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style id="gate-css">
+  html,body{margin:0;height:100%;background:#0b1022;font-family:Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff}
+  #gate{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 90% at 50% 40%,#17357f 0%,#0a1433 55%,#060b1d 100%);z-index:50}
+  #gate form{width:min(420px,84vw);text-align:center}
+  #gate .eb{font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#9fb6ff;margin-bottom:14px}
+  #gate h1{font-size:40px;line-height:1.05;font-weight:500;margin:0 0 26px;letter-spacing:-.01em}
+  #gate input{box-sizing:border-box;width:100%;padding:15px 18px;border-radius:14px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);color:#fff;font:500 17px Figtree,system-ui,sans-serif;outline:none;text-align:center}
+  #gate input:focus{border-color:#7f9cff;background:rgba(255,255,255,.1)}
+  #gate button{margin-top:12px;width:100%;padding:15px 18px;border:0;border-radius:14px;background:#fff;color:#0a1433;font:600 16px Figtree,system-ui,sans-serif;cursor:pointer}
+  #gate button:disabled{opacity:.6;cursor:default}
+  #gate #msg{height:20px;margin-top:14px;font-size:14px;color:#c9d4ff}
+  #gate #msg.ko{color:#ffb4a8}
+</style>
+</head>
+<body>
+<div id="gate"><form id="gf" autocomplete="off">
+  <div class="eb">Accès privé</div>
+  <h1>Visite virtuelle</h1>
+  <input id="pw" type="password" placeholder="Mot de passe" autofocus aria-label="Mot de passe">
+  <button id="ok">Entrer</button>
+  <div id="msg"></div>
+</form></div>
+<script>
+const $ = (i) => document.getElementById(i), msg = (t, ko) => { $('msg').textContent = t; $('msg').className = ko ? 'ko' : ''; };
+let data = null; const dl = fetch('./visite.bin').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => (data = new Uint8Array(b)));
+$('gf').addEventListener('submit', async (e) => {
+  e.preventDefault(); const pw = $('pw').value; if (!pw) return; $('ok').disabled = true;
+  try {
+    msg('Chargement de la visite…'); try { await dl; } catch (_) { msg('Chargement impossible. Rechargez la page.', 1); $('ok').disabled = false; return; }
+    msg('Vérification…');
+    const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: data.slice(0, 16), iterations: 600000, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    let plain; try { plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(16, 28) }, key, data.subarray(28))); } catch (_) { msg('Mot de passe incorrect.', 1); $('ok').disabled = false; $('pw').select(); return; }
+    data = null;
+    const n = new DataView(plain.buffer).getUint32(0, true), idx = JSON.parse(new TextDecoder().decode(plain.subarray(4, 4 + n))), base = 4 + n, A = {}, txt = (p) => new TextDecoder().decode(plain.subarray(base + idx[p][0], base + idx[p][0] + idx[p][1]));
+    for (const p in idx) if (!/^(style\.css|body\.html)$/.test(p)) A[p] = URL.createObjectURL(new Blob([plain.subarray(base + idx[p][0], base + idx[p][0] + idx[p][1])], { type: idx[p][2] }));
+    window.__ASSETS = A;
+    const st = document.createElement('style'); st.textContent = txt('style.css'); document.head.appendChild(st);
+    document.body.insertAdjacentHTML('beforeend', txt('body.html'));
+    $('gate').remove(); $('gate-css').remove();
+    await import(A['app.js']);
+  } catch (err) { msg('Une erreur est survenue. Rechargez la page.', 1); console.error(err); }
+});
+</script>
+</body>
+</html>
