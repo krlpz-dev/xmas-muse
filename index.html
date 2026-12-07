@@ -17,6 +17,8 @@
   #gate input:focus{border-color:#7f9cff;background:rgba(255,255,255,.1)}
   #gate button{margin-top:12px;width:100%;padding:15px 18px;border:0;border-radius:14px;background:#fff;color:#0a1433;font:600 16px Figtree,system-ui,sans-serif;cursor:pointer}
   #gate button:disabled{opacity:.6;cursor:default}
+  #gate{transition:opacity .8s}#gate.hide{opacity:0;pointer-events:none}
+  #gbar{height:3px;border-radius:3px;background:rgba(255,255,255,.14);margin-top:22px;overflow:hidden}#gbar i{display:block;height:100%;width:0;background:#fff;transition:width .3s}
   #gate #msg{height:20px;margin-top:14px;font-size:14px;color:#c9d4ff}
   #gate #msg.ko{color:#ffb4a8}
 </style>
@@ -27,28 +29,35 @@
   <h1>Visite virtuelle</h1>
   <input id="pw" type="password" placeholder="Mot de passe" autofocus aria-label="Mot de passe">
   <button id="ok">Entrer</button>
+  <div id="gbar"><i></i></div>
   <div id="msg"></div>
 </form></div>
 <script>
 const $ = (i) => document.getElementById(i), msg = (t, ko) => { $('msg').textContent = t; $('msg').className = ko ? 'ko' : ''; };
-let data = null; const dl = fetch('./visite.bin').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => (data = new Uint8Array(b)));
+let pDl = 0, pApp = 0; const prog = () => { $('gbar').firstChild.style.width = (pDl * 60 + pApp * 40) + '%'; };
+// le fichier chiffre se telecharge des l'arrivee sur la page, pendant la saisie du mot de passe
+let data = null; const dl = (async () => { const r = await fetch('./visite.bin'); if (!r.ok) throw 0; const tot = +r.headers.get('Content-Length') || 0;
+  if (!r.body || !tot) { data = new Uint8Array(await r.arrayBuffer()); pDl = 1; prog(); return; }
+  const rd = r.body.getReader(), buf = new Uint8Array(tot); let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; if (n + value.length > tot) throw 0; buf.set(value, n); n += value.length; pDl = n / tot; prog(); }
+  data = n === tot ? buf : buf.subarray(0, n); pDl = 1; prog(); })(); dl.catch(() => {});
 $('gf').addEventListener('submit', async (e) => {
-  e.preventDefault(); const pw = $('pw').value; if (!pw) return; $('ok').disabled = true;
+  e.preventDefault(); const pw = $('pw').value; if (!pw) return; $('ok').disabled = true; $('ok').textContent = 'Chargement…'; msg('');
+  const back = (t) => { msg(t, 1); $('ok').disabled = false; $('ok').textContent = 'Entrer'; };
   try {
-    msg('Chargement de la visite…'); try { await dl; } catch (_) { msg('Chargement impossible. Rechargez la page.', 1); $('ok').disabled = false; return; }
-    msg('Vérification…');
+    try { await dl; } catch (_) { back('Chargement impossible. Rechargez la page.'); return; }
     const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
     const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: data.slice(0, 16), iterations: 600000, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-    let plain; try { plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(16, 28) }, key, data.subarray(28))); } catch (_) { msg('Mot de passe incorrect.', 1); $('ok').disabled = false; $('pw').select(); return; }
-    data = null;
+    let plain; try { plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(16, 28) }, key, data.subarray(28))); } catch (_) { back('Mot de passe incorrect.'); $('pw').select(); return; }
+    data = null; $('pw').disabled = true;
     const n = new DataView(plain.buffer).getUint32(0, true), idx = JSON.parse(new TextDecoder().decode(plain.subarray(4, 4 + n))), base = 4 + n, A = {}, txt = (p) => new TextDecoder().decode(plain.subarray(base + idx[p][0], base + idx[p][0] + idx[p][1]));
     for (const p in idx) if (!/^(style\.css|body\.html)$/.test(p)) A[p] = URL.createObjectURL(new Blob([plain.subarray(base + idx[p][0], base + idx[p][0] + idx[p][1])], { type: idx[p][2] }));
     window.__ASSETS = A;
     const st = document.createElement('style'); st.textContent = txt('style.css'); document.head.appendChild(st);
     document.body.insertAdjacentHTML('beforeend', txt('body.html'));
-    $('gate').remove(); $('gate-css').remove();
+    const bar = document.querySelector('#bar i'), tm = setInterval(() => { pApp = Math.max(pApp, (parseFloat(bar.style.width) || 0) / 100 * .95); prog();
+      if (window.__tour && window.__tour.isReady()) { clearInterval(tm); pApp = 1; prog(); setTimeout(() => { document.getElementById('go').click(); $('gate').classList.add('hide'); setTimeout(() => { $('gate').remove(); $('gate-css').remove(); }, 900); }, 350); } }, 120);
     await import(A['app.js']);
-  } catch (err) { msg('Une erreur est survenue. Rechargez la page.', 1); console.error(err); }
+  } catch (err) { back('Une erreur est survenue. Rechargez la page.'); console.error(err); }
 });
 </script>
 </body>
