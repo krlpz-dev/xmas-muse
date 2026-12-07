@@ -16,7 +16,8 @@
   #gate input{box-sizing:border-box;width:100%;padding:15px 18px;border-radius:14px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);color:#fff;font:500 17px Figtree,system-ui,sans-serif;outline:none;text-align:center}
   #gate input:focus{border-color:#7f9cff;background:rgba(255,255,255,.1)}
   #gate button{margin-top:12px;width:100%;padding:15px 18px;border:0;border-radius:14px;background:#fff;color:#0a1433;font:600 16px Figtree,system-ui,sans-serif;cursor:pointer}
-  #gate button:disabled{opacity:.6;cursor:default}
+  #gate button{opacity:.6;transition:opacity .4s}#gate button.ready{opacity:1}
+  #gate button:disabled{cursor:default}
   #gate{transition:opacity .8s}#gate.hide{opacity:0;pointer-events:none}
   #gbar{height:3px;border-radius:3px;background:rgba(255,255,255,.14);margin-top:22px;overflow:hidden}#gbar i{display:block;height:100%;width:0;background:#fff;transition:width .3s}
   #gate #msg{height:20px;margin-top:14px;font-size:14px;color:#c9d4ff}
@@ -34,7 +35,7 @@
 </form></div>
 <script>
 const $ = (i) => document.getElementById(i), msg = (t, ko) => { $('msg').textContent = t; $('msg').className = ko ? 'ko' : ''; };
-let pDl = 0, pApp = 0; const prog = () => { $('gbar').firstChild.style.width = (pDl * 60 + pApp * 40) + '%'; };
+let pDl = 0; const prog = () => { $('gbar').firstChild.style.width = (pDl * 100) + '%'; if (pDl >= 1) $('ok').classList.add('ready'); };
 // le fichier chiffre se telecharge des l'arrivee sur la page, pendant la saisie du mot de passe
 let data = null; const dl = (async () => { const r = await fetch('./visite.bin'); if (!r.ok) throw 0; const tot = +r.headers.get('Content-Length') || 0;
   if (!r.body || !tot) { data = new Uint8Array(await r.arrayBuffer()); pDl = 1; prog(); return; }
@@ -54,8 +55,8 @@ $('gf').addEventListener('submit', async (e) => {
     window.__ASSETS = A;
     const st = document.createElement('style'); st.textContent = txt('style.css'); document.head.appendChild(st);
     document.body.insertAdjacentHTML('beforeend', txt('body.html'));
-    const bar = document.querySelector('#bar i'), tm = setInterval(() => { pApp = Math.max(pApp, (parseFloat(bar.style.width) || 0) / 100 * .95); prog();
-      if (window.__tour && window.__tour.isReady()) { clearInterval(tm); pApp = 1; prog(); setTimeout(() => { document.getElementById('go').click(); $('gate').classList.add('hide'); setTimeout(() => { $('gate').remove(); $('gate-css').remove(); }, 900); }, 350); } }, 120);
+    const tm = setInterval(() => { 
+      if (window.__tour && window.__tour.isReady()) { clearInterval(tm); setTimeout(() => { document.getElementById('go').click(); $('gate').classList.add('hide'); setTimeout(() => { $('gate').remove(); $('gate-css').remove(); }, 900); }, 350); } }, 120);
     await import(A['app.js']);
   } catch (err) { back('Une erreur est survenue. Rechargez la page.'); console.error(err); }
 });
